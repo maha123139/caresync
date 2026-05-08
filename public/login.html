@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - CareSync</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .tab-bar {
+      display:flex; margin-bottom:25px; border-radius:8px;
+      overflow:hidden; border:2px solid #3498db;
+    }
+    .tab-btn {
+      flex:1; padding:10px; border:none; background:transparent;
+      color:#3498db; font-weight:bold; cursor:pointer; transition:all 0.3s;
+      font-size:1rem;
+    }
+    .tab-btn.active { background:#3498db; color:#fff; }
+    .tab-panel { display:none; }
+    .tab-panel.active { display:block; }
+    #login-btn:disabled, #register-btn:disabled { opacity:0.6; cursor:not-allowed; }
+  </style>
+</head>
+<body style="margin:0;padding:0;">
+  <div class="login-page">
+    <div class="login-left">
+      <a href="index.html" style="color:white;text-decoration:none;font-size:2.5rem;font-weight:bold;margin-bottom:10px;">
+        CareSync
+      </a>
+      <p style="font-size:1.2rem;">Your Health, Our Commitment</p>
+    </div>
+
+    <div class="login-right">
+      <div style="margin-bottom:20px;">
+        <h2 style="color:var(--primary-color);margin-bottom:6px;">Welcome</h2>
+        <p style="color:#666;font-size:0.9rem;">Login or create an account to manage your health.</p>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="login">Login</button>
+        <button class="tab-btn" data-tab="register">Sign Up</button>
+      </div>
+
+      <!-- LOGIN -->
+      <div class="tab-panel active" id="panel-login">
+        <form id="loginForm">
+          <div class="form-group">
+            <label for="login-email">Email Address</label>
+            <input type="email" id="login-email" required placeholder="name@example.com">
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <input type="password" id="login-password" required placeholder="••••••••">
+          </div>
+          <button type="submit" id="login-btn" class="btn btn-primary" style="width:100%;margin-bottom:15px;">
+            Login
+          </button>
+        </form>
+        <p style="text-align:center;font-size:0.85rem;color:#888;">
+          Don't have an account?
+          <a href="#" onclick="switchTab('register')" style="color:#3498db;">Sign Up</a>
+        </p>
+      </div>
+
+      <!-- REGISTER -->
+      <div class="tab-panel" id="panel-register">
+        <form id="registerForm">
+          <div class="form-group">
+            <label for="reg-name">Full Name</label>
+            <input type="text" id="reg-name" required placeholder="Your full name">
+          </div>
+          <div class="form-group">
+            <label for="reg-email">Email Address</label>
+            <input type="email" id="reg-email" required placeholder="name@example.com">
+          </div>
+          <div class="form-group">
+            <label for="reg-password">Password</label>
+            <input type="password" id="reg-password" required placeholder="Min. 6 characters">
+          </div>
+          <button type="submit" id="register-btn" class="btn btn-primary" style="width:100%;">
+            Create Account
+          </button>
+        </form>
+        <p style="text-align:center;font-size:0.85rem;color:#888;margin-top:15px;">
+          Already have an account?
+          <a href="#" onclick="switchTab('login')" style="color:#3498db;">Login</a>
+        </p>
+      </div>
+
+      <div style="margin-top:30px;text-align:center;">
+        <a href="index.html" style="color:#999;text-decoration:none;font-size:0.85rem;">&larr; Back to Home</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    // Redirect if already logged in
+    if (Auth.isLoggedIn()) window.location.href = 'index.html';
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+      document.getElementById(`panel-${tab}`).classList.add('active');
+    }
+
+    // Tab buttons
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // LOGIN
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('login-btn');
+      btn.disabled = true;
+      btn.textContent = 'Logging in…';
+      try {
+        const res = await API.login(
+          document.getElementById('login-email').value,
+          document.getElementById('login-password').value
+        );
+        Auth.save(res.token, res.user);
+        showToast('Welcome back, ' + res.user.name + '!', 'success');
+        setTimeout(() => window.location.href = 'index.html', 800);
+      } catch(err) {
+        showToast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Login';
+      }
+    });
+
+    // REGISTER
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('register-btn');
+      btn.disabled = true;
+      btn.textContent = 'Creating account…';
+      try {
+        const res = await API.register(
+          document.getElementById('reg-name').value,
+          document.getElementById('reg-email').value,
+          document.getElementById('reg-password').value
+        );
+        Auth.save(res.token, res.user);
+        showToast('Account created! Welcome, ' + res.user.name + '!', 'success');
+        setTimeout(() => window.location.href = 'index.html', 800);
+      } catch(err) {
+        showToast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Create Account';
+      }
+    });
+  </script>
+</body>
+</html>

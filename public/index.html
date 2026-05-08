@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CareSync - Home</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">CareSync</a>
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="doctors.html">Doctors</a></li>
+            <li><a href="appointment.html">Appointment</a></li>
+            <li><a href="contact.html">Contact Us</a></li>
+            <li><a href="login.html">Login</a></li>
+        </ul>
+    </nav>
+
+    <header class="hero">
+        <h1>Welcome to CareSync</h1>
+        <p>Your health is our priority. We provide professional medical services with a personal touch.</p>
+        <div class="btn-container">
+            <a href="doctors.html" class="btn btn-primary">Find a Doctor</a>
+            <a href="appointment.html" class="btn btn-outline">Book Appointment</a>
+        </div>
+    </header>
+
+    <!-- Live Stats -->
+    <section style="background:#fff; padding:40px 10%; text-align:center;">
+        <div style="display:flex; justify-content:center; gap:60px; flex-wrap:wrap;">
+            <div>
+                <h2 id="stat-doctors" style="font-size:2.5rem; color:#3498db;">…</h2>
+                <p style="color:#777;">Specialist Doctors</p>
+            </div>
+            <div>
+                <h2 style="font-size:2.5rem; color:#3498db;">15+</h2>
+                <p style="color:#777;">Years of Experience</p>
+            </div>
+            <div>
+                <h2 id="stat-appts" style="font-size:2.5rem; color:#3498db;">…</h2>
+                <p style="color:#777;">Appointments Booked</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="about-preview">
+        <div class="section-title">
+            <h2>Why Choose CareSync?</h2>
+            <p>Providing excellence in healthcare for over 15 years.</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:50px; flex-wrap:wrap;">
+            <div style="flex:1; min-width:300px;">
+                <img src="assets/images/clinic_ext.jpg" alt="Our Clinic"
+                     style="width:100%; border-radius:10px; box-shadow:0 5px 15px rgba(0,0,0,0.1);">
+            </div>
+            <div style="flex:1; min-width:300px;">
+                <h3>Professional Care</h3>
+                <p>Our clinic is equipped with the latest medical technology to ensure the best possible treatment across various specialties.</p>
+                <br>
+                <h3>Patient Centric</h3>
+                <p>We believe in treating patients with dignity and respect. Book appointments easily and reduce wait times.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Featured Doctors from API -->
+    <section style="background:#f4f7f6;">
+        <div class="section-title">
+            <h2>Our Specialists</h2>
+            <p>Meet the doctors who care for you.</p>
+        </div>
+        <div id="featured-doctors" class="doctors-grid">
+            <div style="grid-column:1/-1; text-align:center; color:#999; padding:40px;">Loading…</div>
+        </div>
+        <div style="text-align:center; margin-top:30px;">
+            <a href="doctors.html" class="btn btn-primary">View All Doctors</a>
+        </div>
+    </section>
+
+    <footer>
+        <div class="footer-content">
+            <div><h3>CareSync</h3><p>Your trusted partner in health.</p></div>
+            <div>
+                <h3>Quick Links</h3>
+                <p><a href="about.html" style="color:white;text-decoration:none;">About Us</a></p>
+                <p><a href="doctors.html" style="color:white;text-decoration:none;">Our Doctors</a></p>
+            </div>
+            <div>
+                <h3>Contact</h3>
+                <p>Email: info@caresync.com</p>
+                <p>Phone: +123 456 789</p>
+            </div>
+        </div>
+        <div class="footer-bottom">&copy; 2026 CareSync Clinic. All rights reserved.</div>
+    </footer>
+
+    <script src="api.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+
+            // ── Load featured doctors (first 3) ───────────────────────────
+            try {
+                const res = await API.getDoctors();
+                document.getElementById('stat-doctors').textContent = res.count + '+';
+
+                const featured = res.data.slice(0, 3);
+                document.getElementById('featured-doctors').innerHTML = featured.map(doc => `
+                    <div class="doctor-card">
+                        <img src="${doc.image}" alt="${doc.nameEn}"
+                             onerror="this.style.background='#e8f4fd';this.style.height='250px'">
+                        <div class="doctor-info">
+                            <h3>${doc.nameAr}</h3>
+                            <p>${doc.specialtyAr}</p>
+                            <p style="font-size:0.8rem;color:#3498db;margin-top:4px;">
+                                ⭐ ${doc.rating} &nbsp;·&nbsp; ${doc.experience} yrs exp
+                            </p>
+                            <a href="appointment.html?doctor=${doc.id}"
+                               class="btn btn-primary"
+                               style="margin-top:15px;display:inline-block;padding:8px 20px;">
+                               Book Now
+                            </a>
+                        </div>
+                    </div>
+                `).join('');
+            } catch {
+                document.getElementById('featured-doctors').innerHTML =
+                    '<div style="grid-column:1/-1;text-align:center;color:#999;padding:40px">Could not load doctors.</div>';
+                document.getElementById('stat-doctors').textContent = '5+';
+            }
+
+            // ── Appointment count stat ─────────────────────────────────────
+            try {
+                const res = await API.getAppointments();
+                document.getElementById('stat-appts').textContent = res.count + '+';
+            } catch {
+                document.getElementById('stat-appts').textContent = '50+';
+            }
+        });
+    </script>
+</body>
+</html>

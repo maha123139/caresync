@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Our Doctors - CareSync</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .filter-bar { display:flex; justify-content:center; gap:12px; flex-wrap:wrap; margin-bottom:40px; }
+    .filter-btn { padding:8px 20px; border:2px solid #3498db; border-radius:25px; background:transparent; color:#3498db; cursor:pointer; font-weight:500; transition:all 0.3s; }
+    .filter-btn.active, .filter-btn:hover { background:#3498db; color:#fff; }
+    #search-input { padding:10px 20px; border:2px solid #ddd; border-radius:25px; width:280px; font-size:0.95rem; outline:none; transition:border 0.3s; }
+    #search-input:focus { border-color:#3498db; }
+    .doctor-card img { width:100%; height:220px; object-fit:cover; display:block; background:#e8f4fd; }
+    .admin-actions { display:flex; gap:8px; margin-top:12px; }
+    .btn-edit { background:#3498db; color:#fff; border:none; padding:6px 14px; border-radius:5px; cursor:pointer; font-size:0.82rem; }
+    .btn-delete-doc { background:#e74c3c; color:#fff; border:none; padding:6px 14px; border-radius:5px; cursor:pointer; font-size:0.82rem; }
+    .btn-add-doctor { background:#27ae60; color:#fff; border:none; padding:10px 24px; border-radius:8px; cursor:pointer; font-size:1rem; margin-bottom:24px; display:inline-block; }
+    .form-modal input, .form-modal select, .form-modal textarea {
+      width:100%; padding:10px; margin-bottom:12px; border:1px solid #ddd; border-radius:6px; font-size:0.95rem; box-sizing:border-box;
+    }
+    .form-modal label { font-size:0.85rem; color:#555; margin-bottom:4px; display:block; }
+    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .btn-submit-form { background:#3498db; color:#fff; border:none; padding:10px 24px; border-radius:6px; cursor:pointer; font-size:1rem; width:100%; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="index.html" class="logo">CareSync</a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="about.html">About Us</a></li>
+      <li><a href="doctors.html">Doctors</a></li>
+      <li><a href="appointment.html">Appointment</a></li>
+      <li><a href="contact.html">Contact Us</a></li>
+      <li><a href="login.html">Login</a></li>
+    </ul>
+  </nav>
+
+  <section>
+    <div class="section-title">
+      <h2>Meet Our Specialists</h2>
+      <p>Our team of expert doctors is here to help you.</p>
+    </div>
+
+    <!-- Admin: Add Doctor Button -->
+    <div id="admin-bar" style="text-align:center;display:none;">
+      <button class="btn-add-doctor" onclick="openAddDoctor()">+ Add New Doctor</button>
+    </div>
+
+    <!-- Search & Filter -->
+    <div class="filter-bar">
+      <input type="text" id="search-input" placeholder="🔍  Search by name or specialty…">
+      <button class="filter-btn active" data-specialty="">All</button>
+      <button class="filter-btn" data-specialty="Cardiology">Cardiology</button>
+      <button class="filter-btn" data-specialty="Pediatrics">Pediatrics</button>
+      <button class="filter-btn" data-specialty="Internal">Internal</button>
+      <button class="filter-btn" data-specialty="Dermatology">Dermatology</button>
+      <button class="filter-btn" data-specialty="Orthopedic">Orthopedic</button>
+    </div>
+
+    <div id="doctors-grid" class="doctors-grid">
+      <div style="grid-column:1/-1;text-align:center;padding:60px;color:#999;">Loading doctors…</div>
+    </div>
+  </section>
+
+  <footer><div class="footer-bottom">&copy; 2026 CareSync Clinic. All rights reserved.</div></footer>
+
+  <script src="api.js"></script>
+  <script>
+    let allDoctors = [];
+
+    function renderDoctors(list) {
+      const grid = document.getElementById('doctors-grid');
+      const isAdmin = Auth.isAdmin();
+      if (!list.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#999;padding:60px">No doctors found.</div>';
+        return;
+      }
+      grid.innerHTML = list.map(doc => `
+        <div class="doctor-card">
+          <img src="${doc.image}" alt="${doc.nameEn}" loading="lazy" onerror="this.style.background='#e8f4fd'">
+          <div class="doctor-info">
+            <h3>${doc.nameAr}</h3>
+            <p>${doc.specialtyAr}</p>
+            <p style="font-size:0.8rem;color:#3498db;margin-top:4px;">⭐ ${doc.rating} &nbsp;·&nbsp; ${doc.experience} yrs</p>
+            <p style="font-size:0.78rem;color:#888;margin-top:4px;">📅 ${(doc.availableDays||[]).join(', ')}</p>
+            <a href="appointment.html?doctor=${doc._id}" class="btn btn-primary" style="margin-top:15px;display:inline-block;padding:8px 20px;">Book Now</a>
+            ${isAdmin ? `
+            <div class="admin-actions">
+              <button class="btn-edit" onclick="openEditDoctor('${doc._id}')">✏️ Edit</button>
+              <button class="btn-delete-doc" onclick="confirmDeleteDoctor('${doc._id}','${doc.nameEn}')">🗑️ Delete</button>
+            </div>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function filterAndRender() {
+      const query = document.getElementById('search-input').value.toLowerCase();
+      const activeSpecialty = document.querySelector('.filter-btn.active').dataset.specialty.toLowerCase();
+      let filtered = allDoctors;
+      if (activeSpecialty) filtered = filtered.filter(d => d.specialtyEn.toLowerCase().includes(activeSpecialty) || d.specialtyAr.toLowerCase().includes(activeSpecialty));
+      if (query) filtered = filtered.filter(d => d.nameEn.toLowerCase().includes(query) || d.nameAr.toLowerCase().includes(query) || d.specialtyEn.toLowerCase().includes(query));
+      renderDoctors(filtered);
+    }
+
+    async function loadDoctors() {
+      try {
+        const res = await API.getDoctors();
+        allDoctors = res.data;
+        renderDoctors(allDoctors);
+      } catch(e) {
+        document.getElementById('doctors-grid').innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#e74c3c;padding:60px">Failed to load doctors. Is the server running?</div>';
+      }
+    }
+
+    function doctorFormHTML(doc = {}) {
+      return `<div class="form-modal">
+        <div class="form-row">
+          <div><label>Name (Arabic)</label><input id="f-nameAr" value="${doc.nameAr||''}" placeholder="د. اسم الدكتور"></div>
+          <div><label>Name (English)</label><input id="f-nameEn" value="${doc.nameEn||''}" placeholder="Dr. Name"></div>
+        </div>
+        <div class="form-row">
+          <div><label>Specialty (Arabic)</label><input id="f-specAr" value="${doc.specialtyAr||''}" placeholder="التخصص بالعربي"></div>
+          <div><label>Specialty (English)</label><input id="f-specEn" value="${doc.specialtyEn||''}" placeholder="Specialty in English"></div>
+        </div>
+        <div class="form-row">
+          <div><label>Experience (years)</label><input id="f-exp" type="number" value="${doc.experience||0}"></div>
+          <div><label>Rating (0-5)</label><input id="f-rating" type="number" step="0.1" min="0" max="5" value="${doc.rating||5}"></div>
+        </div>
+        <label>Image path</label>
+        <input id="f-img" value="${doc.image||'assets/images/doctor_male1.jpg'}" placeholder="assets/images/...">
+        <label>Available Days (comma separated)</label>
+        <input id="f-days" value="${(doc.availableDays||[]).join(', ')}" placeholder="Saturday, Monday, Wednesday">
+        <label>Time Slots (comma separated)</label>
+        <input id="f-slots" value="${(doc.slots||[]).join(', ')}" placeholder="09:00, 10:00, 11:00">
+      </div>`;
+    }
+
+    function getDoctorFormData() {
+      return {
+        nameAr:        document.getElementById('f-nameAr').value.trim(),
+        nameEn:        document.getElementById('f-nameEn').value.trim(),
+        specialtyAr:   document.getElementById('f-specAr').value.trim(),
+        specialtyEn:   document.getElementById('f-specEn').value.trim(),
+        experience:    Number(document.getElementById('f-exp').value),
+        rating:        Number(document.getElementById('f-rating').value),
+        image:         document.getElementById('f-img').value.trim(),
+        availableDays: document.getElementById('f-days').value.split(',').map(s=>s.trim()).filter(Boolean),
+        slots:         document.getElementById('f-slots').value.split(',').map(s=>s.trim()).filter(Boolean),
+      };
+    }
+
+    function openAddDoctor() {
+      showModal('➕ Add New Doctor', doctorFormHTML() + `<button class="btn-submit-form" id="btn-save-doc" style="margin-top:10px;">Save Doctor</button>`);
+      document.getElementById('btn-save-doc').onclick = async () => {
+        try {
+          const data = getDoctorFormData();
+          await API.addDoctor(data);
+          showToast('Doctor added successfully!', 'success');
+          document.getElementById('cs-modal-overlay')?.remove();
+          loadDoctors();
+        } catch(e) { showToast(e.message, 'error'); }
+      };
+    }
+
+    async function openEditDoctor(id) {
+      const doc = allDoctors.find(d => d._id === id);
+      if (!doc) return;
+      showModal('✏️ Edit Doctor', doctorFormHTML(doc) + `<button class="btn-submit-form" id="btn-update-doc" style="margin-top:10px;background:#27ae60;">Update Doctor</button>`);
+      document.getElementById('btn-update-doc').onclick = async () => {
+        try {
+          const data = getDoctorFormData();
+          await API.updateDoctor(id, data);
+          showToast('Doctor updated!', 'success');
+          document.getElementById('cs-modal-overlay')?.remove();
+          loadDoctors();
+        } catch(e) { showToast(e.message, 'error'); }
+      };
+    }
+
+    function confirmDeleteDoctor(id, name) {
+      showModal('🗑️ Delete Doctor', `<p>Are you sure you want to delete <strong>${name}</strong>?</p><p style="color:#e74c3c;font-size:0.9rem;">This action cannot be undone.</p>`, async () => {
+        try {
+          await API.deleteDoctor(id);
+          showToast('Doctor deleted.', 'success');
+          loadDoctors();
+        } catch(e) { showToast(e.message, 'error'); }
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (Auth.isAdmin()) document.getElementById('admin-bar').style.display = 'block';
+      loadDoctors();
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          filterAndRender();
+        });
+      });
+      document.getElementById('search-input').addEventListener('input', filterAndRender);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book Appointment - CareSync</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .success-card {
+      display:none; background:#eafaf1; border:2px solid #27ae60;
+      border-radius:10px; padding:30px; text-align:center; margin-top:20px;
+    }
+    .success-card h3 { color:#27ae60; margin-bottom:10px; }
+    .appt-id {
+      display:inline-block; background:#27ae60; color:#fff;
+      padding:6px 16px; border-radius:20px; font-weight:bold;
+      letter-spacing:1px; margin-top:10px;
+    }
+    #submit-btn:disabled { opacity:0.6; cursor:not-allowed; }
+    .auth-overlay {
+      position:absolute; top:0; left:0; right:0; bottom:0;
+      background:rgba(255,255,255,0.85);
+      display:flex; flex-direction:column;
+      justify-content:center; align-items:center;
+      z-index:10; border-radius:10px; text-align:center; padding:20px;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="index.html" class="logo">CareSync</a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="about.html">About Us</a></li>
+      <li><a href="doctors.html">Doctors</a></li>
+      <li><a href="appointment.html">Appointment</a></li>
+      <li><a href="contact.html">Contact Us</a></li>
+      <li><a href="login.html">Login</a></li>
+    </ul>
+  </nav>
+
+  <section>
+    <div class="section-title">
+      <h2>Book an Appointment</h2>
+      <p>Fill in the form below and we will contact you to confirm.</p>
+    </div>
+
+    <div class="form-container" style="position:relative;">
+
+      <!-- Auth Overlay -->
+      <div id="auth-overlay" class="auth-overlay" style="display:none;">
+        <h3 style="color:var(--accent-color);">Login Required</h3>
+        <p style="margin:15px 0;">You must be logged in to book an appointment.</p>
+        <a href="login.html" class="btn btn-primary">Login / Sign Up Now</a>
+      </div>
+
+      <form id="appointmentForm">
+        <div class="form-group">
+          <label for="name">Full Name</label>
+          <input type="text" id="name" name="name" required placeholder="Enter your full name">
+        </div>
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" name="email" required placeholder="Enter your email">
+        </div>
+        <div class="form-group">
+          <label for="phone">Phone Number</label>
+          <input type="tel" id="phone" name="phone" required placeholder="Enter your phone number">
+        </div>
+        <div class="form-group">
+          <label for="doctor">Select Doctor</label>
+          <select id="doctor" name="doctor" required>
+            <option value="">Loading doctors…</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="date">Preferred Date</label>
+          <input type="date" id="date" name="date" required>
+        </div>
+        <div class="form-group">
+          <label for="message">Additional Message (Optional)</label>
+          <textarea id="message" name="message" rows="4" placeholder="Any specific concerns?"></textarea>
+        </div>
+        <button type="submit" id="submit-btn" class="btn btn-primary" style="width:100%;">
+          Submit Appointment
+        </button>
+      </form>
+
+      <!-- Success Card -->
+      <div class="success-card" id="success-card">
+        <div style="font-size:3rem;">✅</div>
+        <h3>Appointment Requested!</h3>
+        <p>We will contact you shortly to confirm your appointment.</p>
+        <p style="margin-top:10px;">Your booking ID:</p>
+        <span class="appt-id" id="booking-id">—</span>
+        <br><br>
+        <div style="display:flex; gap:10px; justify-content:center;">
+          <a href="profile.html" class="btn btn-primary">View My Appointments</a>
+          <a href="index.html" class="btn btn-outline" style="color:var(--primary-color);border-color:var(--primary-color);">Home</a>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <footer>
+    <div class="footer-bottom">&copy; 2026 CareSync Clinic. All rights reserved.</div>
+  </footer>
+
+  <script src="api.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+
+      // ── Check Auth ──────────────────────────────────────────────────────────
+      if (!Auth.isLoggedIn()) {
+        document.getElementById('auth-overlay').style.display = 'flex';
+        document.getElementById('appointmentForm').style.filter = 'blur(2px)';
+      }
+
+      // ── Load Doctors Dropdown ───────────────────────────────────────────────
+      const doctorSelect = document.getElementById('doctor');
+      try {
+        const res = await API.getDoctors();
+        doctorSelect.innerHTML = '<option value="">-- Choose a Specialist --</option>' +
+          res.data.map(d =>
+            `<option value="${d._id}">${d.nameAr} — ${d.specialtyAr}</option>`
+          ).join('');
+
+        // Pre-select doctor if came from doctors page
+        const params = new URLSearchParams(window.location.search);
+        const preselect = params.get('doctor');
+        if (preselect) doctorSelect.value = preselect;
+
+      } catch {
+        doctorSelect.innerHTML = '<option value="">Could not load doctors</option>';
+      }
+
+      // ── Set min date ────────────────────────────────────────────────────────
+      document.getElementById('date').min = new Date().toISOString().split('T')[0];
+
+      // ── Auto-fill user data ─────────────────────────────────────────────────
+      const user = Auth.getUser();
+      if (user) {
+        document.getElementById('name').value  = user.name  || '';
+        document.getElementById('email').value = user.email || '';
+      }
+
+      // ── Submit Form ─────────────────────────────────────────────────────────
+      document.getElementById('appointmentForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        if (!Auth.isLoggedIn()) {
+          showToast('Please login first!', 'error');
+          return;
+        }
+
+        const doctorId = document.getElementById('doctor').value;
+        if (!doctorId) {
+          showToast('Please select a doctor.', 'error');
+          return;
+        }
+
+        const btn = document.getElementById('submit-btn');
+        btn.disabled = true;
+        btn.textContent = 'Submitting…';
+
+        const payload = {
+          name:    document.getElementById('name').value,
+          email:   document.getElementById('email').value,
+          phone:   document.getElementById('phone').value,
+          doctor:  doctorId,
+          date:    document.getElementById('date').value,
+          message: document.getElementById('message').value,
+        };
+
+        try {
+          const res = await API.bookAppointment(payload);
+          document.getElementById('appointmentForm').style.display = 'none';
+          document.getElementById('booking-id').textContent = res.data.id;
+          document.getElementById('success-card').style.display = 'block';
+          showToast('Appointment booked successfully!', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+          btn.disabled = false;
+          btn.textContent = 'Submit Appointment';
+        }
+      });
+
+    });
+  </script>
+</body>
+</html>
